@@ -1,0 +1,16 @@
+{
+  "name": "book-exchange",
+  "private": true,
+  "scripts": {
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
+    "typecheck": "npm --prefix server run typecheck",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "db:create": "npm --prefix server run db:create",
+    "db:migrate": "npm --prefix server run prisma:migrate",
+    "db:deploy": "npm --prefix server run prisma:deploy",
+    "db:seed": "npm --prefix server run db:seed",
+    "mail:test": "npm --prefix server run mail:test"
+  }
+}

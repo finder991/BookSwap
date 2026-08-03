@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+build/
+
+# prisma generated client (regenerated via `npm run prisma:generate`)
+server/src/generated/
+
+# env
+.env
+.env.local
+*.local
+
+# logs
+*.log
+npm-debug.log*
+
+# uploads (user-generated)
+server/uploads/*
+!server/uploads/.gitkeep
+
+# editor / os
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
