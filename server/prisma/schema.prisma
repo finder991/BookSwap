@@ -1,0 +1,138 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@map("ExchangeRequestStatus")
+}
+
+enum ExchangeDecisionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  password     String
+  role         Role     @default(USER)
+  avatarUrl    String?
+  tokenVersion Int      @default(0)
+  emailVersion Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  books              Book[]
+  sentRequests       ExchangeRequest[]   @relation("RequestSender")
+  receivedRequests   ExchangeRequest[]   @relation("RequestOwner")
+  passwordResetToken PasswordResetToken?
+
+  @@map("users")
+}
+
+model PasswordResetToken {
+  userId       String   @id
+  tokenHash    String   @unique
+  emailVersion Int
+  expiresAt    DateTime
+  requestedAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model Book {
+  id        String   @id @default(uuid())
+  name      String
+  author    String
+  photoUrl  String?
+  ownerId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner             User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  requests          ExchangeRequest[]
+  offeredInRequests ExchangeOfferedBook[]
+
+  @@index([ownerId])
+  @@index([name])
+  @@index([author])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "books_name_trgm_idx")
+  @@index([author(ops: raw("gin_trgm_ops"))], type: Gin, map: "books_author_trgm_idx")
+  @@map("books")
+}
+
+model ExchangeRequest {
+  id             String                 @id @default(uuid())
+  bookId         String?
+  bookName       String
+  bookAuthor     String
+  bookPhotoUrl   String?
+  requesterId    String
+  ownerId        String
+  message        String?
+  dedupeKey      String                 @unique
+  deliveryStatus EmailDeliveryStatus    @default(PENDING) @map("status")
+  decisionStatus ExchangeDecisionStatus @default(PENDING)
+  deliveryError  String?
+  sentAt         DateTime?
+  decidedAt      DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @default(now()) @updatedAt
+
+  book         Book?                 @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  requester    User                  @relation("RequestSender", fields: [requesterId], references: [id], onDelete: Cascade)
+  owner        User                  @relation("RequestOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  offeredBooks ExchangeOfferedBook[]
+
+  @@index([ownerId])
+  @@index([requesterId])
+  @@index([bookId])
+  @@index([bookId, requesterId, createdAt])
+  @@map("exchange_requests")
+}
+
+model ExchangeOfferedBook {
+  id        String  @id @default(uuid())
+  requestId String
+  bookId    String?
+  name      String
+  author    String
+  photoUrl  String?
+
+  request ExchangeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  book    Book?           @relation(fields: [bookId], references: [id], onDelete: SetNull)
+
+  @@unique([requestId, bookId])
+  @@index([requestId])
+  @@index([bookId])
+  @@map("exchange_offered_books")
+}
+
+model RateLimitBucket {
+  key       String   @id
+  totalHits Int      @default(0)
+  resetAt   DateTime
+
+  @@index([resetAt])
+  @@map("rate_limit_buckets")
+}
